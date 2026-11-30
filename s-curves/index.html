@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>S-Curves</title>
+<meta name="description" content="A century of US technology adoption and the jobs it emptied, on one chart: real household-adoption S-curves for electricity to generative AI, and real headcounts for farmhands, telephone operators, typists and tellers. Switch scales, line curves up, toggle each line or whole groups.">
+<link rel="stylesheet" href="../shared/common.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  /* World: an economist's chart room after hours. Dark graph paper, bright ink lines, a census ledger at hand. */
+  :root{--bg:#0e141b;--bg2:#151d27;--grid:#223040;--axis:#3a4a5c;--ink:#e8eef4;--dim:#8a9bb0;--faint:#56677b;--ac:#ffcf5a;--line:#2a3747}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Condensed","Arial Narrow",sans-serif;-webkit-tap-highlight-color:transparent}
+  body{display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+  button{font-family:inherit}
+  .top{display:flex;align-items:center;gap:10px;padding:8px 12px 4px;flex-wrap:wrap}
+  .top a.home{color:var(--dim);text-decoration:none;font-size:15px}
+  .top h1{margin:0;font:italic 400 22px "IBM Plex Serif",serif;letter-spacing:.01em;white-space:nowrap}
+  .tabs{display:flex;gap:2px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:2px}
+  .tabs button{background:none;border:0;color:var(--dim);font:600 14px "IBM Plex Sans Condensed";padding:5px 12px;border-radius:6px;cursor:pointer;letter-spacing:.02em}
+  .tabs button.on{background:var(--ink);color:var(--bg)}
+  .spacer{flex:1}
+  .ib{background:var(--bg2);border:1px solid var(--line);color:var(--ink);border-radius:8px;min-width:34px;height:32px;font:500 15px "IBM Plex Sans Condensed";cursor:pointer}
+  .ctl{display:flex;flex-wrap:wrap;gap:6px 14px;padding:2px 12px 4px;align-items:center}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{background:var(--bg2);color:var(--dim);border:0;font:500 13px "IBM Plex Sans Condensed";padding:5px 10px;cursor:pointer;min-height:30px}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:#2b3b4e;color:var(--ink)}
+  .lab{font:500 11px "IBM Plex Mono";color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-right:6px}
+  .lede{font:400 14px "IBM Plex Sans Condensed";color:var(--dim);padding:0 12px 2px;line-height:1.35}
+  .lede b{color:var(--ac);font:500 15px "IBM Plex Mono"}
+  #wrap{position:relative;flex:1;min-height:0;touch-action:none}
+  #chart{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+  #tip{position:absolute;pointer-events:none;background:#0b1016ee;border:1px solid var(--axis);border-radius:8px;padding:7px 9px;font:13px "IBM Plex Sans Condensed";max-width:240px;line-height:1.35;display:none;z-index:3;box-shadow:0 6px 18px #0008}
+  #tip b{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+  #tip b i{width:10px;height:10px;border-radius:50%}
+  #tip .v{font:500 13px "IBM Plex Mono";color:var(--ink);margin:2px 0}
+  #tip .s{color:var(--faint);font-size:11px}
+  #hint{position:absolute;right:12px;top:6px;font:11px "IBM Plex Mono";color:var(--faint);pointer-events:none}
+  @media (max-width:620px){ #hint{display:none} .top{flex-wrap:nowrap;gap:8px} .top h1{font-size:19px} .tabs button{padding:5px 9px} .lede{font-size:13px} }
+  @media (max-height:520px){ .lede{display:none} .legend{max-height:27vh} .ctl{padding-bottom:2px} .top{padding-top:4px} }
+  .legend{padding:4px 10px 8px;display:flex;flex-direction:column;gap:5px;max-height:34vh;overflow-y:auto}
+  .row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:4px 10px 4px 8px;font:500 13px "IBM Plex Sans Condensed";cursor:pointer;user-select:none;line-height:1.1;min-height:30px}
+  .chip i{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px #0003}
+  .chip.off{opacity:.35}
+  .chip.off i{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--faint)}
+  .chip.grp{background:transparent;border-style:dashed;color:var(--dim);font-size:12px;padding:3px 9px}
+  .chip.grp.on{border-style:solid;color:var(--ink);border-color:var(--axis)}
+  .chip.grp.part{color:var(--ink)}
+  .chip:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+  /* the ledger (info sheet) */
+  .modal{max-width:760px!important;max-height:84vh;overflow:auto;background:#121a23!important;color:var(--ink)!important;border:1px solid var(--line)!important;font-family:"IBM Plex Sans Condensed",sans-serif}
+  .modal h2{font:italic 400 20px "IBM Plex Serif";margin:4px 0 6px}
+  .modal h3{font:600 13px "IBM Plex Mono";text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:14px 0 4px}
+  .modal p{color:var(--dim);line-height:1.45;margin:4px 0}
+  .modal table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+  .modal th,.modal td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  .modal th{color:var(--faint);font-weight:500}
+  .modal td.n{text-align:right;font-family:"IBM Plex Mono";white-space:nowrap}
+  .modal .tw{overflow-x:auto}
+  .modal ol{padding-left:20px;color:var(--faint);font-size:11px;line-height:1.4;word-break:break-word}
+  .modal button{background:var(--ink)!important;color:var(--bg)!important}
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="home" href="../index.html" aria-label="All experiments">←</a>
+  <h1>S-Curves</h1>
+  <div class="tabs" role="tablist">
+    <button id="t-adopt" class="on" role="tab">Adoption</button>
+    <button id="t-jobs" role="tab">Jobs lost</button>
+  </div>
+  <span class="spacer"></span>
+  <button class="ib" id="info" aria-label="Data, tables and sources">ⓘ</button>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="lede" id="lede"></div>
+<div id="wrap"><canvas id="chart" data-play aria-label="Chart"></canvas><div id="tip"></div><div id="hint">drag to pan · wheel or pinch to zoom · double-tap to reset</div></div>
+<div class="legend" id="legend"></div>
+
+<script src="../shared/common.js"></script>
+<script src="data.js"></script>
+<script>
+'use strict';
+const D = window.SC_DATA;
+const COLORS = ['#ff6b6b','#ffa94d','#ffd43b','#a9e34b','#40c057','#38d9a9','#3bc9db','#4dabf7','#748ffc','#b197fc','#f783ac','#e9ecef'];
+
+// ---- what each view shows ----
+const VIEWS = {
+  adopt: {
+    order: ['Telephone (landline)','Electricity','Automobile','Radio','Refrigerator','Television','Computer','Internet','Mobile phone','Social media','Smartphone','Generative AI'],
+    groups: [
+      ['Wired home', ['Electricity','Telephone (landline)','Radio','Refrigerator']],
+      ['Screens & media', ['Radio','Television','Social media']],
+      ['Computing', ['Computer','Internet','Generative AI']],
+      ['In your pocket', ['Mobile phone','Smartphone','Social media']],
+      ['Before 1945', ['Telephone (landline)','Electricity','Automobile','Radio','Refrigerator']],
+      ['Since 1980', ['Computer','Internet','Mobile phone','Social media','Smartphone','Generative AI']],
+    ],
+    opts: [['scale', 'Scale', [['linear','Linear'],['logit','S straightened']]], ['time', 'Time', [['year','Calendar'],['since','Years since 10%']]]],
+  },
+  jobs: {
+    order: ['Farm workers','Domestic workers','Railroad workers','Coal miners','Elevator operators','Telephone operators','Typists','Secretaries & stenographers','Sewing machine operators','Bank tellers','Travel agents'],
+    groups: [
+      ['Physical work', ['Farm workers','Coal miners','Railroad workers','Domestic workers','Elevator operators','Sewing machine operators']],
+      ['Office & service', ['Telephone operators','Typists','Secretaries & stenographers','Bank tellers','Travel agents']],
+      ['Mostly machines', ['Farm workers','Coal miners','Elevator operators','Telephone operators','Typists','Bank tellers','Travel agents']],
+      ['Mostly trade or shifts', ['Railroad workers','Domestic workers','Sewing machine operators','Secretaries & stenographers']],
+      ['Million-plus jobs', ['Farm workers','Domestic workers','Railroad workers','Secretaries & stenographers']],
+    ],
+    opts: [['mode', 'Show', [['peak','% of peak'],['count','Workers'],['log','Workers (log)']]]],
+  },
+};
+
+const S = Object.assign({ tab:'adopt', scale:'linear', time:'year', mode:'peak', off:{adopt:[], jobs:[]} }, RH.load('s-curves', {}) || {});
+const save = () => RH.save('s-curves', { tab:S.tab, scale:S.scale, time:S.time, mode:S.mode, off:S.off });
+let focus = null, view = null; // view = {x0,x1} zoom window; null = full
+
+// ---- derived numbers ----
+function cross(pts, level){ for (let i=0;i<pts.length;i++){ if (pts[i][1]>=level){ if (i===0) return pts[i][1]===level?pts[i][0]:null; const a=pts[i-1], b=pts[i]; return a[0]+(level-a[1])*(b[0]-a[0])/(b[1]-a[1]); } } return null; }
+const SPEED = {}; for (const [k, pts] of Object.entries(D.adopt)){ const y10=cross(pts,10), y50=cross(pts,50); SPEED[k] = { y10, y50, yrs: y10!=null&&y50!=null ? y50-y10 : null }; }
+const DECL = {}; for (const [k, pts] of Object.entries(D.jobs)){ const pk = pts.reduce((m,p)=>p[1]>m[1]?p:m, pts[0]), last = pts[pts.length-1]; DECL[k] = { peakY:pk[0], peak:pk[1], lastY:last[0], last:last[1], chg:last[1]/pk[1]-1 }; }
+const fmtN = n => n.toLocaleString('en-US');
+const fmtK = n => n>=1e6 ? (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'M' : n>=1e3 ? Math.round(n/1e3)+'k' : String(n);
+const yrLabel = y => Number.isInteger(y) ? String(y) : ((y%1>0.8?'Nov ':'Aug ')+Math.floor(y));
+
+// ---- series for the current view ----
+const logit = p => { const q=Math.min(99.5,Math.max(0.5,p))/100; return Math.log(q/(1-q)); };
+function series(){
+  const V = VIEWS[S.tab], src = S.tab==='adopt' ? D.adopt : D.jobs;
+  return V.order.filter(n=>src[n]).map((name,i)=>{
+    let pts = src[name].map(p=>({ x:p[0], v:p[1], yr:p[0], src:p[2], est:p[3] }));
+    if (S.tab==='adopt'){
+      if (S.time==='since'){ const t=SPEED[name].y10; if (t==null) return { name, i, pts:[], hiddenWhy:'starts above 10%' }; pts = pts.map(p=>({...p, x:p.x-t})).filter(p=>p.x>=-3); }
+      pts.forEach(p=>p.y = S.scale==='logit' ? logit(p.v) : p.v);
+    } else {
+      const pk = DECL[name].peak; pts.forEach(p=>p.y = S.mode==='peak' ? p.v/pk*100 : S.mode==='log' ? Math.log10(p.v) : p.v);
+    }
+    return { name, i, pts };
+  });
+}
+const isOn = n => !S.off[S.tab].includes(n);
+
+// ---- canvas ----
+const cv = document.getElementById('chart'), ctx = cv.getContext('2d'), wrap = document.getElementById('wrap'), tip = document.getElementById('tip');
+let W=0, H=0, DPR=1, geo=null, cur=null, snap=false, raf=0;
+function resize(){ DPR = Math.min(2, window.devicePixelRatio||1); W = wrap.clientWidth; H = wrap.clientHeight; cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR); draw(); }
+
+function niceTicks(a, b, n){ const span=b-a, step0=span/n, mag=Math.pow(10,Math.floor(Math.log10(step0))), r=step0/mag, step=(r<1.5?1:r<3?2:r<7?5:10)*mag; const out=[]; for (let v=Math.ceil(a/step)*step; v<=b+1e-9; v+=step) out.push(+v.toFixed(10)); return out; }
+
+function draw(){
+  if (!W || !H) return;
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const ser = series(), shown = ser.filter(s=>isOn(s.name) && s.pts.length);
+  const narrow = W < 620;
+  // x domain: fits the lines that are switched on (padded to whole years / 5-year steps)
+  const since = S.tab==='adopt' && S.time==='since';
+  const xsOn = shown.flatMap(s=>s.pts.map(p=>p.x));
+  let X0, X1;
+  if (xsOn.length){
+    const a=Math.min(...xsOn), b=Math.max(...xsOn), pad=Math.max(1, (b-a)*0.03);
+    X0 = since ? Math.floor(a-pad) : Math.floor((a-pad)/5)*5; X1 = since ? Math.ceil(b+pad) : Math.min(2030, Math.ceil((b+pad)/5)*5);
+    if (X1-X0 < 8){ const c=(X0+X1)/2; X0=c-4; X1=c+4; }
+  } else { X0 = since ? -3 : 1900; X1 = since ? 60 : 2026; }
+  const full = [X0, X1];
+  if (view){ X0=Math.max(full[0], view.x0); X1=Math.min(full[1], view.x1); if (X1-X0<6){ X0=full[0]; X1=full[1]; view=null; } }
+  // y domain: fits what is on screen (the lines switched on, inside the visible years)
+  const ysOn = shown.flatMap(s=>{ const v=s.pts.filter(p=>p.x>=X0&&p.x<=X1); const i0=s.pts.indexOf(v[0]), i1=s.pts.indexOf(v[v.length-1]);
+    // include the neighbours just outside the window, so a line crossing the edge stays in view
+    return s.pts.slice(Math.max(0, (v.length?i0:0)-1), v.length ? i1+2 : 0).map(p=>p.y); });
+  const yMin = ysOn.length ? Math.min(...ysOn) : 0, yMax = ysOn.length ? Math.max(...ysOn) : 1;
+  let Y0, Y1, yt, yf;
+  const pctAxis = (lo, hi) => { const span=Math.max(5, hi-lo), pad=span*0.06; Y0=Math.max(0, lo-pad); Y1=Math.min(hi>=99?102:105, hi+pad); if (Y0<span*0.25) Y0=0; yt=niceTicks(Y0, Y1, 5).filter(v=>v<=100); yf=v=>v+'%'; };
+  if (S.tab==='adopt'){
+    if (S.scale==='logit'){
+      const lo=Math.max(logit(0.5), yMin), hi=Math.min(logit(99.5), yMax), pad=Math.max(0.3,(hi-lo)*0.06);
+      Y0=lo-pad; Y1=hi+pad; yt=[0.5,1,2,5,10,25,50,75,90,95,98,99,99.5].map(logit).filter(v=>v>=Y0&&v<=Y1);
+      yf=v=>{ const p=100/(1+Math.exp(-v)); return (p<1||p>99 ? p.toFixed(1) : Math.round(p))+'%'; };
+    } else pctAxis(yMin, yMax);
+  } else if (S.mode==='peak') pctAxis(yMin, yMax);
+  else if (S.mode==='log'){
+    Y0=yMin-0.12; Y1=yMax+0.08; yt=[]; for (let e=Math.floor(Y0);e<=Y1;e++) for (const k of [1,2,5]){ const v=e+Math.log10(k); if (v>=Y0&&v<=Y1) yt.push(v); }
+    if (yt.length>8) yt=yt.filter(v=>Math.abs(v-Math.round(v))<1e-9 || Math.abs(v-Math.round(v)-Math.log10(3))<1e-9);
+    yf=v=>fmtK(Math.round(Math.pow(10,v)));
+  } else {
+    const span=Math.max(1, yMax-yMin), pad=span*0.06; Y0=Math.max(0, yMin-pad); if (Y0<span*0.3) Y0=0; Y1=yMax+pad; yt=niceTicks(Y0, Y1, 5); yf=v=>fmtK(v);
+  }
+  // ease the axes toward their new fit (instant while panning/zooming or with reduced motion)
+  const tgt = {X0,X1,Y0,Y1};
+  if (!cur || snap || cur.key!==S.tab+S.scale+S.time+S.mode || matchMedia('(prefers-reduced-motion: reduce)').matches) cur = {...tgt, key:S.tab+S.scale+S.time+S.mode};
+  else { let moving=false; for (const k of ['X0','X1','Y0','Y1']){ const d=tgt[k]-cur[k], span=Math.abs(k[0]==='X'?tgt.X1-tgt.X0:tgt.Y1-tgt.Y0)||1; if (Math.abs(d)>span*0.002){ cur[k]+=d*0.22; moving=true; } else cur[k]=tgt[k]; } if (moving && !raf) raf=requestAnimationFrame(()=>{ raf=0; draw(); }); }
+  snap=false; X0=cur.X0; X1=cur.X1; Y0=cur.Y0; Y1=cur.Y1;
+  // label room
+  ctx.font = '500 12px "IBM Plex Sans Condensed"';
+  const labW = narrow ? 0 : Math.max(0, ...shown.map(s=>ctx.measureText(s.name).width));
+  const m = { l: 48, r: narrow ? 12 : labW+22, t: 22, b: 30 };
+  const px = x => m.l + (x-X0)/(X1-X0)*(W-m.l-m.r), py = y => H-m.b - (y-Y0)/(Y1-Y0)*(H-m.t-m.b);
+  geo = { px, py, m, X0, X1, full, ser: shown };
+  // grid + axes
+  ctx.lineWidth = 1; ctx.font = '11px "IBM Plex Mono"'; ctx.fillStyle = '#6f8196';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of yt){ const y=Math.round(py(v))+.5; ctx.strokeStyle = '#1c2836'; ctx.beginPath(); ctx.moveTo(m.l,y); ctx.lineTo(W-m.r,y); ctx.stroke(); ctx.fillText(yf(v), m.l-6, y); }
+  const xt = niceTicks(X0, X1, narrow?5:9);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of xt){ const x=Math.round(px(v))+.5; ctx.strokeStyle='#18222e'; ctx.beginPath(); ctx.moveTo(x,m.t); ctx.lineTo(x,H-m.b); ctx.stroke(); const lab = (S.tab==='adopt'&&S.time==='since') ? (v>0?'+':'')+v : String(Math.round(v)); ctx.fillText(lab, x, H-m.b+6); }
+  ctx.strokeStyle = '#3a4a5c'; ctx.beginPath(); ctx.moveTo(m.l, H-m.b+.5); ctx.lineTo(W-m.r, H-m.b+.5); ctx.stroke();
+  ctx.textAlign='left'; ctx.fillStyle='#56677b'; ctx.textBaseline='top';
+  ctx.fillText(S.tab==='adopt' ? (S.time==='since' ? 'years after crossing 10%' : 'share of US households') : S.mode==='peak' ? 'workers, % of each job\'s own peak' : 'US workers', m.l, 4);
+  // reference lines
+  if (S.tab==='adopt'){ for (const r of [10,50]){ const y=py(S.scale==='logit'?logit(r):r); ctx.setLineDash([3,4]); ctx.strokeStyle='#ffcf5a44'; ctx.beginPath(); ctx.moveTo(m.l,y); ctx.lineTo(W-m.r,y); ctx.stroke(); ctx.setLineDash([]); } }
+  // lines
+  ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t-4, W-m.l-m.r, H-m.t-m.b+8); ctx.clip();
+  const order = shown.slice().sort((a,b)=>(a.name===focus)-(b.name===focus));
+  for (const s of order){
+    const dim = focus && s.name!==focus, col = COLORS[s.i % COLORS.length];
+    ctx.globalAlpha = dim ? .18 : 1; ctx.strokeStyle = col; ctx.lineWidth = s.name===focus ? 3.2 : 2; ctx.lineJoin='round'; ctx.lineCap='round';
+    ctx.beginPath(); s.pts.forEach((p,k)=>{ const x=px(p.x), y=py(p.y); k?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke();
+    if (S.tab==='jobs' || s.pts.length<6){ ctx.fillStyle=col; for (const p of s.pts){ ctx.beginPath(); ctx.arc(px(p.x),py(p.y), s.name===focus?3.6:2.6, 0, 7); ctx.fill(); } }
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+  // end labels (desktop), pushed apart
+  if (!narrow){
+    const labs = shown.map(s=>{ const vis = s.pts.filter(p=>p.x>=X0&&p.x<=X1); const p = vis[vis.length-1]; return p ? { s, x:px(p.x), y:py(p.y) } : null; }).filter(Boolean).sort((a,b)=>a.y-b.y);
+    for (let i=1;i<labs.length;i++) if (labs[i].y-labs[i-1].y<14) labs[i].y=labs[i-1].y+14;
+    const over = labs.length ? labs[labs.length-1].y-(H-m.b) : 0; if (over>0) for (const l of labs) l.y-=over;
+    for (let i=0;i<labs.length;i++) if (labs[i].y<m.t) labs[i].y=m.t+i*14;
+    ctx.font = '500 12px "IBM Plex Sans Condensed"'; ctx.textBaseline='middle'; ctx.textAlign='left';
+    for (const l of labs){ ctx.globalAlpha = focus && l.s.name!==focus ? .3 : 1; ctx.fillStyle = COLORS[l.s.i % COLORS.length]; ctx.fillText(l.s.name, Math.min(l.x+8, W-m.r+8), l.y); }
+    ctx.globalAlpha = 1;
+  }
+  if (!shown.length){ ctx.fillStyle='#8a9bb0'; ctx.font='15px "IBM Plex Sans Condensed"'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('Every line is switched off. Tap a name below to bring it back.', W/2, H/2); }
+}
+
+// ---- legend: groups and lines, each toggleable ----
+const leg = document.getElementById('legend');
+function buildLegend(){
+  const V = VIEWS[S.tab], src = S.tab==='adopt'?D.adopt:D.jobs;
+  leg.innerHTML = '';
+  const g = document.createElement('div'); g.className='row';
+  const lab = document.createElement('span'); lab.className='lab'; lab.textContent='Groups'; g.appendChild(lab);
+  const mk = (txt, cls) => { const b=document.createElement('button'); b.className='chip '+cls; b.type='button'; b.textContent=txt; return b; };
+  const all = mk('All', 'grp'), none = mk('None', 'grp');
+  all.onclick = ()=>{ S.off[S.tab]=[]; after(); }; none.onclick = ()=>{ S.off[S.tab]=V.order.slice(); after(); };
+  g.append(all, none);
+  for (const [name, mem] of V.groups){
+    const b = mk(name, 'grp'); b.dataset.g = name;
+    b.title = mem.join(', ');
+    b.onclick = ()=>{ const allOn = mem.every(isOn), only = V.order.every(n => mem.includes(n) === isOn(n));
+      // tap: show only this group; tap again when it is already alone: add everything back
+      S.off[S.tab] = only ? [] : V.order.filter(n=>!mem.includes(n));
+      after(); };
+    g.appendChild(b);
+  }
+  leg.appendChild(g);
+  const r = document.createElement('div'); r.className='row';
+  V.order.filter(n=>src[n]).forEach((n,i)=>{
+    const b = mk('', ''); b.dataset.s = n; const sw=document.createElement('i'); sw.style.background = COLORS[i%COLORS.length]; b.append(sw, document.createTextNode(n));
+    b.onclick = ()=>{ const o=S.off[S.tab]; S.off[S.tab] = isOn(n) ? [...o, n] : o.filter(x=>x!==n); after(); };
+    b.ondblclick = (e)=>{ e.preventDefault(); S.off[S.tab] = V.order.filter(x=>x!==n); after(); };
+    b.onpointerenter = ()=>{ if (isOn(n)){ focus=n; draw(); } }; b.onpointerleave = ()=>{ focus=null; draw(); };
+    r.appendChild(b);
+  });
+  leg.appendChild(r);
+  paintLegend();
+}
+function paintLegend(){
+  const V = VIEWS[S.tab];
+  leg.querySelectorAll('.chip[data-s]').forEach(b=>b.classList.toggle('off', !isOn(b.dataset.s)));
+  leg.querySelectorAll('.chip[data-g]').forEach(b=>{ const mem = V.groups.find(g=>g[0]===b.dataset.g)[1]; const only = V.order.every(n => mem.includes(n) === isOn(n)); b.classList.toggle('on', only); b.classList.toggle('part', !only && mem.some(isOn)); });
+}
+function after(){ paintLegend(); draw(); save(); }
+
+// ---- controls, lede ----
+const ctl = document.getElementById('ctl'), lede = document.getElementById('lede');
+function buildCtl(){
+  ctl.innerHTML = '';
+  for (const [key, label, choices] of VIEWS[S.tab].opts){
+    const box = document.createElement('div'); const l = document.createElement('span'); l.className='lab'; l.textContent=label; box.appendChild(l);
+    const seg = document.createElement('span'); seg.className='seg';
+    for (const [v, t] of choices){ const b=document.createElement('button'); b.type='button'; b.textContent=t; b.dataset.k=key; b.dataset.v=v; b.classList.toggle('on', S[key]===v);
+      b.onclick=()=>{ S[key]=v; view=null; seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b)); setLede(); draw(); save(); }; seg.appendChild(b); }
+    box.appendChild(seg); ctl.appendChild(box);
+  }
+}
+function setLede(){
+  const yrs = n => Math.round(SPEED[n].yrs);
+  if (S.tab==='adopt'){
+    lede.innerHTML = S.scale==='logit'
+      ? 'On this scale a perfect S-curve is a straight line, and a steeper line means faster adoption.'
+      : `From 10% to 50% of US homes: the telephone took <b>${yrs('Telephone (landline)')}</b> years, electricity <b>${yrs('Electricity')}</b>, the internet <b>${yrs('Internet')}</b>. Generative AI went from 10% to half of working-age adults in about <b>${yrs('Generative AI')}</b>.`;
+  } else {
+    const d = DECL; const p = k => Math.round(-d[k].chg*100);
+    lede.innerHTML = S.mode==='log'
+      ? 'On a log scale a steady percentage decline is a straight line.'
+      : `Since their peaks: typists <b>−${p('Typists')}%</b>, telephone operators <b>−${p('Telephone operators')}%</b>, coal miners <b>−${p('Coal miners')}%</b>. Bank tellers grew for 30 years alongside ATMs before falling <b>−${p('Bank tellers')}%</b>.`;
+  }
+}
+function setTab(t){ S.tab=t; view=null; focus=null; document.getElementById('t-adopt').classList.toggle('on', t==='adopt'); document.getElementById('t-jobs').classList.toggle('on', t==='jobs'); buildCtl(); setLede(); buildLegend(); tip.style.display='none'; draw(); save(); }
+document.getElementById('t-adopt').onclick = ()=>setTab('adopt');
+document.getElementById('t-jobs').onclick = ()=>setTab('jobs');
+
+// ---- pointer: hover tooltip, drag to pan, wheel/pinch zoom, double-tap reset ----
+const pts = new Map(); let drag=null, pinch=null, lastTap=0;
+function nearest(mx, my){ if (!geo) return null; let best=null, bd=40*40; for (const s of geo.ser) for (const p of s.pts){ if (p.x<geo.X0||p.x>geo.X1) continue; const dx=geo.px(p.x)-mx, dy=geo.py(p.y)-my, d=dx*dx+dy*dy; if (d<bd){ bd=d; best={s,p}; } } return best; }
+function showTip(mx, my){
+  const h = nearest(mx, my);
+  if (!h){ tip.style.display='none'; if (focus){ focus=null; draw(); } return; }
+  if (focus!==h.s.name){ focus=h.s.name; draw(); }
+  const p = h.p, col = COLORS[h.s.i%COLORS.length];
+  const val = S.tab==='adopt' ? `${yrLabel(p.yr)}: ${p.v.toFixed(1)}%` + (S.time==='since' ? ` · ${p.x>=0?'+':''}${p.x.toFixed(1)} yrs after 10%` : '')
+    : `${p.yr}: ${fmtN(p.v)} workers` + (S.mode==='peak' ? ` · ${Math.round(p.y)}% of peak` : '');
+  tip.innerHTML = `<b><i style="background:${col}"></i></b><div class="v"></div><div class="s"></div>`;
+  tip.querySelector('b').append(h.s.name); tip.querySelector('.v').textContent = val; tip.querySelector('.s').textContent = (p.est?'Estimate. ':'') + D.src[p.src];
+  tip.style.display='block'; const tw=tip.offsetWidth, th=tip.offsetHeight; const x=geo.px(p.x), y=geo.py(p.y);
+  tip.style.left = Math.max(4, Math.min(W-tw-4, x + (x > W*0.6 ? -tw-14 : 14)))+'px'; tip.style.top = Math.max(4, Math.min(H-th-4, y-th/2))+'px';
+}
+function zoomAt(cx, f){ if (!geo) return; const [F0,F1]=geo.full; let x0=geo.X0, x1=geo.X1; const xm = geo.X0 + (cx-geo.m.l)/(W-geo.m.l-geo.m.r)*(geo.X1-geo.X0); let span=Math.max(6, Math.min(F1-F0, (x1-x0)*f)); x0 = xm-(xm-x0)*span/(x1-x0); x1=x0+span; if (x0<F0){ x1+=F0-x0; x0=F0; } if (x1>F1){ x0-=x1-F1; x1=F1; } x0=Math.max(F0,x0); view = (x1-x0 >= F1-F0-1e-6) ? null : {x0,x1}; snap=true; draw(); }
+function panBy(dxPix){ if (!geo) return; const [F0,F1]=geo.full; const d = -dxPix/(W-geo.m.l-geo.m.r)*(geo.X1-geo.X0); let x0=geo.X0+d, x1=geo.X1+d; if (x0<F0){ x1+=F0-x0; x0=F0; } if (x1>F1){ x0-=x1-F1; x1=F1; } view = (x0<=F0+1e-6 && x1>=F1-1e-6) ? null : {x0,x1}; snap=true; draw(); }
+cv.addEventListener('pointerdown', e=>{ cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY}); if (pts.size===2){ const [a,b]=[...pts.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y), cx:(a.x+b.x)/2}; drag=null; } else { drag={x:e.offsetX, moved:false}; const now=performance.now(); if (now-lastTap<300){ view=null; draw(); } lastTap=now; if (e.pointerType!=='mouse') showTip(e.offsetX, e.offsetY); } });
+cv.addEventListener('pointermove', e=>{ if (pts.has(e.pointerId)) pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY});
+  if (pinch && pts.size===2){ const [a,b]=[...pts.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); if (d>10){ zoomAt(pinch.cx, pinch.d/d); pinch.d=d; } return; }
+  if (drag && pts.size===1){ const dx=e.offsetX-drag.x; if (Math.abs(dx)>3 || drag.moved){ drag.moved=true; panBy(dx); drag.x=e.offsetX; tip.style.display='none'; return; } }
+  showTip(e.offsetX, e.offsetY); });
+const up = e=>{ pts.delete(e.pointerId); if (pts.size<2) pinch=null; if (!pts.size) drag=null; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('pointerleave', e=>{ if (e.pointerType==='mouse'){ tip.style.display='none'; if (focus){ focus=null; draw(); } } });
+cv.addEventListener('wheel', e=>{ e.preventDefault(); zoomAt(e.offsetX, Math.exp(e.deltaY*0.0015)); }, { passive:false });
+cv.addEventListener('dblclick', ()=>{ view=null; draw(); });
+
+// ---- the ledger: tables, caveats, sources ----
+document.getElementById('info').onclick = ()=>{
+  const esc = s => String(s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const sp = VIEWS.adopt.order.filter(n=>SPEED[n]).map(n=>{ const s=SPEED[n]; return `<tr><td>${esc(n)}</td><td class="n">${s.y10==null?'before data':Math.floor(s.y10)}</td><td class="n">${s.y50==null?'—':Math.floor(s.y50)}</td><td class="n">${s.yrs==null?'—':Math.round(s.yrs)}</td></tr>`; }).join('');
+  const dc = Object.entries(DECL).sort((a,b)=>a[1].chg-b[1].chg).map(([n,d])=>`<tr><td>${esc(n)}</td><td class="n">${d.peakY}</td><td class="n">${fmtN(d.peak)}</td><td class="n">${d.lastY}</td><td class="n">${fmtN(d.last)}</td><td class="n">${Math.round(d.chg*100)}%</td></tr>`).join('');
+  const nt = VIEWS.jobs.order.map(n=>`<tr><td>${esc(n)}</td><td>${esc(D.notes[n][0])}</td><td>${esc(D.notes[n][1])}</td></tr>`).join('');
+  RH.modal(`<h2>The ledger</h2>
+    <p>Adoption is the share of US households with each technology (Our World in Data, from Comin &amp; Hobijn and later sources; TV from the Census Bureau's Statistical Abstract, Nielsen data). Smartphone and social media are shares of adults. Generative AI is the share of adults 18–64 who used it at all (St. Louis Fed survey), a lighter measure than owning a fridge.</p>
+    <h3>How fast each climbed</h3><div class="tw"><table><tr><th>Technology</th><th>10%</th><th>50%</th><th>Years</th></tr>${sp}</table></div>
+    <h3>Jobs: peak and latest</h3><div class="tw"><table><tr><th>Job</th><th>Peak</th><th>Workers</th><th>Latest</th><th>Workers</th><th>Change</th></tr>${dc}</table></div>
+    <p>Counts are Census decades to 1990, then BLS; coal is yearly (MSHA). Where a series switches source, definitions shift, so read that step loosely.</p>
+    <h3>What replaced each job, and what else was going on</h3><div class="tw"><table><tr><th>Job</th><th>Replaced by</th><th>Caveat</th></tr>${nt}</table></div>
+    <h3>Sources</h3><ol>${D.src.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`, [{ label:'Close' }]);
+};
+
+// ---- test hook ----
+window.__sc = { S, SPEED, DECL, series, setTab, get view(){ return view; }, draw, toggle:(n)=>{ const o=S.off[S.tab]; S.off[S.tab] = isOn(n)?[...o,n]:o.filter(x=>x!==n); after(); }, group:(g)=>leg.querySelector(`.chip[data-g="${g}"]`).click(), isOn, zoomAt, get geo(){ return geo; } };
+
+new ResizeObserver(resize).observe(wrap);
+setTab(S.tab in VIEWS ? S.tab : 'adopt');
+document.fonts && document.fonts.ready.then(draw);
+</script>
+</body>
+</html>
